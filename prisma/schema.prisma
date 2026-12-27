@@ -1,0 +1,433 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum OperatingMode {
+  AUTOPILOT
+  APPROVAL
+}
+
+enum ChannelType {
+  EMAIL
+  WHATSAPP
+}
+
+enum DiscoverySource {
+  APOLLO
+  GOOGLE_PLACES
+  MANUAL
+}
+
+enum ComplianceRegime {
+  GDPR
+  CAN_SPAM
+  DPDP_IN
+  UAE_PDPL
+  AU_PRIVACY
+  GENERAL
+}
+
+enum SupportedLanguage {
+  en
+  ar
+  es
+  de
+  fr
+  hi
+  mr
+  pt
+}
+
+enum OfferKey {
+  RAPIDCARE
+  PAPERGEN
+  RAPIDCHAT_AI
+  CUSTOM_WEBSITE
+  AI_SAAS
+  CUSTOM_ERP
+  ECOMMERCE
+  WHATSAPP_API
+}
+
+enum LeadStatus {
+  NEW
+  RESEARCHED
+  DRAFT_READY
+  QUEUED
+  CONTACTED
+  REPLIED
+  QUALIFIED
+  BOOKED
+  NOT_INTERESTED
+  UNSUBSCRIBED
+  DND_SKIPPED
+  BOUNCED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum MessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum MessageStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SCHEDULED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  CANCELLED
+  REJECTED
+}
+
+enum MessageProvider {
+  SMTP
+  RESEND
+  META_WHATSAPP
+  INBOUND_WEBHOOK
+  SYSTEM
+}
+
+enum IntentType {
+  INTERESTED
+  ASKING_QUESTION
+  OBJECTION
+  BOOK_CALL
+  NOT_INTERESTED
+  UNSUBSCRIBE
+  OUT_OF_OFFICE
+  UNKNOWN
+}
+
+enum WhatsappOptInStatus {
+  UNKNOWN
+  IMPLIED
+  EXPLICIT
+  REVOKED
+}
+
+enum DndIdentifierType {
+  EMAIL
+  PHONE
+  DOMAIN
+}
+
+enum DndReason {
+  UNSUBSCRIBE
+  NOT_INTERESTED
+  BOUNCE
+  COMPLAINT
+  MANUAL
+  GDPR_ERASURE
+}
+
+enum DndScope {
+  GLOBAL
+  EMAIL
+  WHATSAPP
+}
+
+// =============================================================================
+// Tables
+// =============================================================================
+
+model Campaign {
+  id          String         @id @default(uuid()) @db.Char(36)
+  name        String         @db.VarChar(160)
+  description String?        @db.Text
+  status      CampaignStatus @default(DRAFT)
+
+  // Targeting
+  targetCountries   Json
+  targetCities      Json
+  targetIndustries  Json
+  targetCompanySizes Json
+  targetKeywords    Json
+  targetJobTitles   Json
+  preferredOffer    OfferKey?
+
+  // Discovery
+  discoverySources Json
+  maxLeads         Int       @default(100)
+  apolloFilters    Json?
+  lastDiscoveryAt  DateTime?
+
+  // Outreach configuration
+  outreachChannels       Json
+  modeOverride           OperatingMode?
+  maxSequenceSteps       Int            @default(3)
+  followupDays           Json
+  businessHourStart      Int            @default(9)
+  businessHourEnd        Int            @default(17)
+  allowWeekends          Boolean        @default(false)
+  dailySendLimit         Int            @default(60)
+  whatsappTemplatePrefix String?        @db.VarChar(64)
+
+  // Counters
+  metricsDiscovered          Int @default(0)
+  metricsDeduplicatedSkipped Int @default(0)
+  metricsDndSkipped          Int @default(0)
+  metricsResearched          Int @default(0)
+  metricsDrafted             Int @default(0)
+  metricsContacted           Int @default(0)
+  metricsReplied             Int @default(0)
+  metricsInterested          Int @default(0)
+  metricsBooked              Int @default(0)
+  metricsUnsubscribed        Int @default(0)
+
+  createdBy String   @default("admin") @db.VarChar(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leads         Lead[]
+  messages      MessageLog[]
+  conversations ConversationState[]
+  dndEntries    DndList[]
+
+  @@index([status, createdAt])
+  @@map("campaigns")
+}
+
+model Lead {
+  id         String          @id @default(uuid()) @db.Char(36)
+  campaignId String          @db.Char(36)
+  source     DiscoverySource
+
+  apolloId             String? @unique @db.VarChar(191)
+  apolloOrganizationId String? @db.VarChar(191)
+  googlePlaceId        String? @unique @db.VarChar(191)
+  dedupeHash           String  @unique @db.VarChar(64)
+
+  // Company profile
+  companyName      String  @db.VarChar(240)
+  website          String? @db.VarChar(500)
+  normalizedDomain String? @db.VarChar(191)
+  industry         String? @db.VarChar(160)
+  companySize      String? @db.VarChar(32)
+  employeeCount    Int?
+  description      String? @db.Text
+  rating           Float?
+  reviewCount      Int?
+
+  // Contact info
+  contactFirstName     String? @db.VarChar(120)
+  contactLastName      String? @db.VarChar(120)
+  contactFullName      String? @db.VarChar(200)
+  contactTitle         String? @db.VarChar(160)
+  contactEmail         String? @unique @db.VarChar(191)
+  contactEmailVerified Boolean @default(false)
+  contactEmailStatus   String? @db.VarChar(64)
+  contactPhoneRaw      String? @db.VarChar(64)
+  contactPhoneE164     String? @unique @db.VarChar(32)
+  contactWhatsapp      String? @db.VarChar(32)
+  contactLinkedinUrl   String? @db.VarChar(500)
+
+  // Geo / Language / Timezone
+  country          String?           @db.VarChar(100)
+  countryCode      String?           @db.Char(2)
+  state            String?           @db.VarChar(100)
+  city             String?           @db.VarChar(120)
+  address          String?           @db.VarChar(500)
+  timezone         String            @default("UTC") @db.VarChar(64)
+  language         SupportedLanguage @default(en)
+  culturalTone     String?           @db.VarChar(500)
+  localeConfidence Float             @default(0.5)
+
+  // AI Research
+  researchScrapedAt            DateTime?
+  researchScraperUsed          String?   @db.VarChar(16)
+  researchWebsiteTitle         String?   @db.VarChar(300)
+  researchBusinessModel        String?   @db.Text
+  researchTechStackHints       Json
+  researchTechGaps             Json
+  researchPainPoints           Json
+  researchPersonalizationHooks Json
+  researchSummary              String?   @db.Text
+  researchMatchedOffer         OfferKey?
+  researchMatchConfidence      Float?
+  researchMatchReason          String?   @db.Text
+  researchRawSnippet           String?   @db.LongText
+
+  // Outreach lifecycle
+  status          LeadStatus @default(NEW)
+  activeChannels  Json
+  sequenceStep    Int        @default(0)
+  nextFollowupAt  DateTime?
+  lastContactedAt DateTime?
+  lastRepliedAt   DateTime?
+  assignedInboxId String?    @db.VarChar(64)
+
+  // Compliance & Safety
+  complianceRegime                ComplianceRegime    @default(GENERAL)
+  complianceRequiresOptOutLine    Boolean             @default(true)
+  complianceRequiresAddressFooter Boolean             @default(true)
+  complianceGdprLegitInterest     Boolean             @default(false)
+  complianceWhatsappOptIn         WhatsappOptInStatus @default(UNKNOWN)
+  complianceDndCheckedAt          DateTime?
+  complianceUnsubscribedAt        DateTime?
+  unsubscribeToken                String              @unique @db.VarChar(64)
+
+  rawEnrichment Json?
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  campaign     Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  messages     MessageLog[]
+  conversation ConversationState?
+  dndEntries   DndList[]
+
+  @@index([normalizedDomain])
+  @@index([campaignId, status, createdAt])
+  @@index([timezone, status, nextFollowupAt])
+  @@index([countryCode, researchMatchedOffer])
+  @@map("leads")
+}
+
+model MessageLog {
+  id           String           @id @default(uuid()) @db.Char(36)
+  leadId       String           @db.Char(36)
+  campaignId   String           @db.Char(36)
+  channel      ChannelType
+  direction    MessageDirection
+  sequenceStep Int              @default(0)
+  language     SupportedLanguage @default(en)
+
+  // Content
+  subject                String? @db.VarChar(300)
+  bodyText               String  @db.LongText
+  bodyHtml               String? @db.LongText
+  whatsappTemplateName   String? @db.VarChar(120)
+  whatsappTemplateParams Json
+
+  // Transport & Tracking
+  senderInboxId      String?         @db.VarChar(64)
+  senderEmail        String?         @db.VarChar(191)
+  senderDomain       String?         @db.VarChar(191)
+  recipientAddress   String          @db.VarChar(191)
+  provider           MessageProvider
+  providerMessageId  String?         @db.VarChar(191)
+  inReplyToMessageId String?         @db.VarChar(191)
+  bullJobId          String?         @db.VarChar(191)
+
+  // Lifecycle
+  status           MessageStatus @default(DRAFT)
+  approvalRequired Boolean       @default(true)
+  approvedBy       String?       @db.VarChar(120)
+  approvedAt       DateTime?
+  scheduledFor     DateTime?
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  failedAt         DateTime?
+  errorMessage     String?       @db.Text
+  retryCount       Int           @default(0)
+
+  // Compliance Snapshot
+  complianceRegime          ComplianceRegime @default(GENERAL)
+  complianceOptOutIncluded  Boolean          @default(false)
+  complianceAddressIncluded Boolean          @default(false)
+  complianceDndClear        Boolean          @default(false)
+  complianceInBusinessHours Boolean          @default(false)
+  complianceTimezone        String           @default("UTC") @db.VarChar(64)
+
+  aiMetadata Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([senderInboxId, direction, status, sentAt])
+  @@index([status, createdAt])
+  @@index([leadId, createdAt])
+  @@index([leadId, channel, direction, sequenceStep])
+  @@index([providerMessageId])
+  @@index([bullJobId])
+  @@map("message_logs")
+}
+
+model ConversationState {
+  id            String            @id @default(uuid()) @db.Char(36)
+  leadId        String            @unique @db.Char(36)
+  campaignId    String            @db.Char(36)
+  activeChannel ChannelType       @default(EMAIL)
+  language      SupportedLanguage @default(en)
+
+  history              Json
+  currentIntent        IntentType @default(UNKNOWN)
+  intentHistory        Json
+  qualificationScore   Int        @default(0)
+  proposedOffer        OfferKey?
+  estimatedBudgetRange String?    @db.VarChar(120)
+  estimatedTimeline    String?    @db.VarChar(120)
+  objectionsRaised     Json
+  questionsAnswered    Json
+
+  bookingLinkSent   Boolean   @default(false)
+  bookingLinkSentAt DateTime?
+  callBooked        Boolean   @default(false)
+  escalatedToOwner  Boolean   @default(false)
+  escalatedAt       DateTime?
+  escalationReason  String?   @db.VarChar(160)
+
+  paused        Boolean   @default(false)
+  pausedReason  String?   @db.VarChar(240)
+  humanTakeover Boolean   @default(false)
+  aiReplyCount  Int       @default(0)
+  maxAiReplies  Int       @default(12)
+  summary       String?   @db.Text
+  lastMessageAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([currentIntent, paused, lastMessageAt])
+  @@index([escalatedToOwner, updatedAt])
+  @@map("conversation_states")
+}
+
+model DndList {
+  id              String            @id @default(uuid()) @db.Char(36)
+  identifierType  DndIdentifierType
+  identifierValue String            @db.VarChar(191)
+  scope           DndScope          @default(GLOBAL)
+  reason          DndReason
+  sourceChannel   ChannelType?
+  leadId          String?           @db.Char(36)
+  campaignId      String?           @db.Char(36)
+  originalMessage String?           @db.Text
+  addedBy         String            @default("SYSTEM") @db.VarChar(100)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@unique([identifierType, identifierValue])
+  @@index([scope])
+  @@index([reason])
+  @@map("dnd_list")
+}
