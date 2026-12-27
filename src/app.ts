@@ -14,6 +14,7 @@ import complianceRouter from "./routes/compliance.routes";
 import conversationsRouter from "./routes/conversations.routes";
 import dndRouter from "./routes/dnd.routes";
 import finderRouter from "./routes/finder.routes";
+import leadGenRouter from "./routes/leadGen.routes";
 import leadsRouter from "./routes/leads.routes";
 import researchRouter from "./routes/research.routes";
 import webhooksRouter from "./routes/webhooks.routes";
@@ -84,6 +85,7 @@ export function createApp(): express.Application {
   app.use("/api/v1/leads", leadsRouter);
   app.use("/api/v1/dnd", dndRouter);
   app.use("/api/v1/finder", finderRouter);
+  app.use("/api/v1/lead-gen", leadGenRouter);
   app.use("/api/v1/research", researchRouter);
   app.use("/api/v1/approvals", approvalsRouter);
   app.use("/api/v1/conversations", conversationsRouter);

@@ -186,6 +186,33 @@ export function mapLead(row: Lead) {
       dndCheckedAt: row.complianceDndCheckedAt?.toISOString(),
       unsubscribedAt: row.complianceUnsubscribedAt?.toISOString(),
     },
+    leadScore:
+      row.rawEnrichment &&
+      typeof row.rawEnrichment === "object" &&
+      "leadScore" in (row.rawEnrichment as Record<string, unknown>)
+        ? ((row.rawEnrichment as Record<string, unknown>).leadScore as {
+            totalScore: number;
+            deterministicScore: number;
+            aiScore: number;
+            tier: "HOT" | "WARM" | "COLD";
+            reasons: string[];
+            scoredWithGemini: boolean;
+            scoredAt: string;
+          })
+        : undefined,
+    emailVerification:
+      row.rawEnrichment &&
+      typeof row.rawEnrichment === "object" &&
+      "emailVerification" in (row.rawEnrichment as Record<string, unknown>)
+        ? ((row.rawEnrichment as Record<string, unknown>).emailVerification as {
+            status: string;
+            provider: string;
+            verified: boolean;
+            isRoleBased: boolean;
+            hasMxRecord: boolean;
+            reason?: string;
+          })
+        : undefined,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

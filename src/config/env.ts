@@ -57,12 +57,17 @@ const EnvSchema = z.object({
     .default("mysql://rapidtech:change_me_strong_password@localhost:3306/rapidtech_sales"),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
 
+  // Lead Discovery APIs
   APOLLO_API_KEY: z.string().default(""),
   APOLLO_BASE_URL: z.string().url().default("https://api.apollo.io/v1"),
   GOOGLE_PLACES_API_KEY: z.string().default(""),
   GOOGLE_PLACES_BASE_URL: z.string().url().default("https://places.googleapis.com/v1"),
   DISCOVERY_MAX_PER_CAMPAIGN: z.coerce.number().int().min(1).max(1000).default(200),
   DISCOVERY_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+
+  // Authorized Email Verification Services (optional — DNS MX + syntax check runs free without keys)
+  ZEROBOUNCE_API_KEY: z.string().default(""),
+  HUNTER_API_KEY: z.string().default(""),
 
   GEMINI_API_KEY: z.string().default(""),
   GEMINI_MODEL_RESEARCH: z.string().default("gemini-2.5-flash"),
